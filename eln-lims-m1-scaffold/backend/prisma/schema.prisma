@@ -1,0 +1,117 @@
+// prisma/schema.prisma
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(SCIENTIST)
+  createdAt    DateTime @default(now())
+  experiments  Experiment[] @relation("UserExperiments")
+  auditLogs    AuditLog[]
+}
+
+enum Role {
+  ADMIN
+  SCIENTIST
+  VIEWER
+}
+
+model Project {
+  id          String       @id @default(cuid())
+  name        String
+  description String?
+  createdAt   DateTime     @default(now())
+  experiments Experiment[]
+}
+
+model Sample {
+  id          String               @id @default(cuid())
+  code        String               @unique
+  metadata    Json?
+  createdAt   DateTime             @default(now())
+  experiments ExperimentSample[]
+}
+
+model Protocol {
+  id          String       @id @default(cuid())
+  name        String
+  version     String
+  content     String?
+  createdAt   DateTime     @default(now())
+  experiments Experiment[]
+}
+
+model Instrument {
+  id          String                 @id @default(cuid())
+  name        String
+  serial      String?
+  createdAt   DateTime               @default(now())
+  experiments ExperimentInstrument[]
+}
+
+model Experiment {
+  id          String                @id @default(cuid())
+  title       String
+  notes       String?
+  project     Project               @relation(fields: [projectId], references: [id])
+  projectId   String
+  protocol    Protocol?             @relation(fields: [protocolId], references: [id])
+  protocolId  String?
+  createdBy   User                  @relation("UserExperiments", fields: [createdById], references: [id])
+  createdById String
+  createdAt   DateTime              @default(now())
+  series      Json?                 // numeric series for quick charts
+  attachments Attachment[]
+  samples     ExperimentSample[]
+  instruments ExperimentInstrument[]
+  auditLogs   AuditLog[]
+}
+
+model Attachment {
+  id           String     @id @default(cuid())
+  experiment   Experiment  @relation(fields: [experimentId], references: [id])
+  experimentId String
+  key          String      // S3 object key
+  filename     String
+  contentType  String?
+  size         Int?
+  createdAt    DateTime    @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  user      User?    @relation(fields: [userId], references: [id])
+  userId    String?
+  action    String
+  entity    String
+  entityId  String?
+  before    Json?
+  after     Json?
+  createdAt DateTime @default(now())
+}
+
+model ExperimentSample {
+  experiment   Experiment @relation(fields: [experimentId], references: [id])
+  experimentId String
+  sample       Sample     @relation(fields: [sampleId], references: [id])
+  sampleId     String
+
+  @@id([experimentId, sampleId])
+}
+
+model ExperimentInstrument {
+  experiment   Experiment @relation(fields: [experimentId], references: [id])
+  experimentId String
+  instrument   Instrument @relation(fields: [instrumentId], references: [id])
+  instrumentId String
+
+  @@id([experimentId, instrumentId])
+}
